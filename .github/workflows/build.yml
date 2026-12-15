@@ -1,0 +1,42 @@
+name: Build NamChain (Windows)
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Collect files
+        shell: bash
+        run: |
+          mkdir out
+          find build -type d -name "NamChain.vst3" -prune -exec cp -R {} out/ \;
+          find build -type f -name "NamChainScanner.exe" -exec cp {} out/ \;
+          find build -type f -name "NamChain.exe" -path "*Standalone*" -exec cp {} out/ \;
+          ls -R out | head -30
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NamChain-windows
+          path: out
+
+      - name: Build installer
+        shell: bash
+        run: |
+          choco install innosetup -y --no-progress
+          "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" installer.iss
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NamChain-installer
+          path: installer_out/NamChain-Setup.exe
