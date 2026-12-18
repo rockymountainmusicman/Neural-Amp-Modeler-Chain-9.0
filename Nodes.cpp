@@ -142,17 +142,24 @@ void Vst3Node::process (juce::AudioBuffer<float>& b, juce::MidiBuffer& m)
 {
     if (bypassed) return;
 
-    if (monoMode)
+    // Hand the plugin blocks no larger than the size it was prepared for. Plugins size their internal buffers
+    // (oversamplers, delay lines, ...) from that number, and a bigger block can overrun them and crash the host.
+    const int total = b.getNumSamples();
+    const int chunk = juce::jmax (1, lastBlock);
+    const int use = monoMode ? 1 : juce::jmin (8, b.getNumChannels());
+
+    for (int start = 0; start < total; start += chunk)
     {
-        const int n = b.getNumSamples();
-        float* p[1] = { b.getWritePointer (0) };
-        juce::AudioBuffer<float> mb (p, 1, n);
-        instance->processBlock (mb, m);
-        for (int c = 1; c < b.getNumChannels(); ++c)          // copy the mono result to the other channels
-            b.copyFrom (c, 0, b, 0, 0, n);
+        const int n = juce::jmin (chunk, total - start);
+        float* p[8] = {};
+        for (int c = 0; c < use; ++c) p[c] = b.getWritePointer (c) + start;
+        juce::AudioBuffer<float> sub (p, use, n);
+        instance->processBlock (sub, m);
     }
-    else
-        instance->processBlock (b, m);
+
+    if (monoMode)
+        for (int c = 1; c < b.getNumChannels(); ++c)          // copy the mono result to the other channels
+            b.copyFrom (c, 0, b, 0, 0, total);
 }
 
 juce::MemoryBlock Vst3Node::saveState() const

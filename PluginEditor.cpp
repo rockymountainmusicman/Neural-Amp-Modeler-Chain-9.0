@@ -793,7 +793,8 @@ NamChainEditor::NamChainEditor (NamChainProcessor& p)
 {
     // Resizable window (drag the corner / edges, or maximise in the standalone app).
     setResizable (true, true);
-    setResizeLimits (1180, 640, 3200, 1800);
+    setResizeLimits (1180, 640, 7680, 4320);
+    setWantsKeyboardFocus (true);
     setSize (1560, 760);
 
     addAndMakeVisible (panelA); addAndMakeVisible (panelB); addAndMakeVisible (panelBus); addAndMakeVisible (tuner);
@@ -835,12 +836,27 @@ NamChainEditor::NamChainEditor (NamChainProcessor& p)
     rescan.onClick = [this] { rescanPlugins(); };
     save.onClick   = [this] { saveRig(); };
     load.onClick   = [this] { loadRig(); };
+    addAndMakeVisible (fullBtn); addAndMakeVisible (clearAllBtn); addAndMakeVisible (openEmptyBtn);
+    fullBtn.setTooltip ("Fill the screen (F11). Press F11 or Esc to go back.");
+    clearAllBtn.setTooltip ("Remove everything from channels A, B and the stereo bus");
+    openEmptyBtn.setTooltip ("When on, saved sessions open with empty chains (settings are still restored)");
+    openEmptyBtn.setToggleState (proc.getOpenEmpty(), juce::dontSendNotification);
+    openEmptyBtn.onClick = [this]
+    {
+        proc.setOpenEmpty (openEmptyBtn.getToggleState());
+        say (openEmptyBtn.getToggleState() ? "Saved sessions will now open with empty chains"
+                                           : "Saved sessions will restore their chains");
+    };
+    fullBtn.onClick = [this] { toggleFullScreen(); };
+    clearAllBtn.onClick = [this] { clearAll(); };
     startTimerHz (30);
 }
 
 NamChainEditor::~NamChainEditor()
 {
     stopTimer();
+    if (isFull && juce::JUCEApplicationBase::isStandaloneApp())
+        juce::Desktop::getInstance().setKioskModeComponent (nullptr);
     proc.tunerActive = false;                 // never leave the output muted by the tuner
     if (scanThread) scanThread->stopThread (5000);
 }
@@ -860,6 +876,9 @@ void NamChainEditor::resized()
     copyBA.setBounds (top.removeFromLeft (90));  top.removeFromLeft (16);
     osLabel.setBounds (top.removeFromLeft (96));
     osBox.setBounds (top.removeFromLeft (70));   top.removeFromLeft (12);
+    fullBtn.setBounds (top.removeFromRight (100));      top.removeFromRight (4);
+    clearAllBtn.setBounds (top.removeFromRight (80));   top.removeFromRight (4);
+    openEmptyBtn.setBounds (top.removeFromRight (110)); top.removeFromRight (8);
     status.setBounds (top);
     r.removeFromTop (6);
 
@@ -880,6 +899,48 @@ void NamChainEditor::resized()
     master.removeFromLeft (12);
     masterMeterL.setBounds (master.removeFromTop (22).reduced (0, 3));
     masterMeterR.setBounds (master.removeFromTop (22).reduced (0, 3));
+}
+
+void NamChainEditor::clearAll()
+{
+    panelA.closeEditors(); panelB.closeEditors(); panelBus.closeEditors();
+    for (int i = 0; i < 3; ++i) proc.chainOf (i).clear();
+    refreshAll();
+    say ("All chains cleared");
+}
+
+bool NamChainEditor::keyPressed (const juce::KeyPress& k)
+{
+    if (k == juce::KeyPress::F11Key) { toggleFullScreen(); return true; }
+    if (k == juce::KeyPress::escapeKey && isFull) { toggleFullScreen(); return true; }
+    return false;
+}
+
+// Standalone app: real full screen. Plugin: the host owns the window, so the editor grows to fill the screen it is on
+// (and returns to its old size) - hosts that refuse the size change simply keep the old size.
+void NamChainEditor::toggleFullScreen()
+{
+    auto& desktop = juce::Desktop::getInstance();
+    if (juce::JUCEApplicationBase::isStandaloneApp())
+    {
+        isFull = desktop.getKioskModeComponent() != getTopLevelComponent();
+        desktop.setKioskModeComponent (isFull ? getTopLevelComponent() : nullptr, false);
+    }
+    else if (! isFull)
+    {
+        savedW = getWidth(); savedH = getHeight();
+        const auto* d = desktop.getDisplays().getDisplayForRect (getScreenBounds());
+        const auto area = d != nullptr ? d->userArea : desktop.getDisplays().getPrimaryDisplay()->userArea;
+        setSize (juce::jlimit (1180, 7680, area.getWidth() - 40), juce::jlimit (640, 4320, area.getHeight() - 90));
+        isFull = true;
+    }
+    else
+    {
+        setSize (savedW > 0 ? savedW : 1560, savedH > 0 ? savedH : 760);
+        isFull = false;
+    }
+    fullBtn.setButtonText (isFull ? "Exit full screen" : "Full screen");
+    grabKeyboardFocus();
 }
 
 void NamChainEditor::timerCallback()

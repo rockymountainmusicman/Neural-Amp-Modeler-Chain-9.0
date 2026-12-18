@@ -204,9 +204,12 @@ public:
     ~NamChainEditor() override;
     void paint (juce::Graphics&) override;
     void resized() override;
+    bool keyPressed (const juce::KeyPress&) override;
 
 private:
     void timerCallback() override;
+    void toggleFullScreen();
+    void clearAll();
     void say (const juce::String& s) { status.setText (s, juce::dontSendNotification); }
     void refreshAll();
     void rescanPlugins();
@@ -220,6 +223,10 @@ private:
 
     juce::TextButton rescan { "Rescan VST3" }, save { "Save rig" }, load { "Load rig" };
     juce::TextButton tunerBtn { "Tuner" }, copyAB { "Copy A > B" }, copyBA { "Copy B > A" };
+    juce::TextButton fullBtn { "Full screen" }, clearAllBtn { "Clear all" };
+    juce::ToggleButton openEmptyBtn { "Open empty" };
+    bool isFull = false;
+    int savedW = 0, savedH = 0;
     juce::Label status, masterLabel, osLabel, mLabel, rLabel;
     juce::Slider masterSlider;
     juce::ComboBox osBox;

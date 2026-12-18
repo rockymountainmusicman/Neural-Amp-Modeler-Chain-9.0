@@ -85,6 +85,8 @@ NamChainProcessor::NamChainProcessor()
     formats.addFormat (new juce::VST3PluginFormat());
     if (auto xml = juce::XmlDocument::parse (pluginListFile()))
         knownPlugins.recreateFromXml (*xml);
+    if (auto xml = juce::XmlDocument::parse (settingsFile()))
+        openEmpty = xml->getBoolAttribute ("openEmpty", false);
 
     for (int i = 0; i < 2; ++i)
     {
@@ -111,6 +113,14 @@ NamChainProcessor::~NamChainProcessor()
 {
     cancelPendingUpdate();
     apvts.removeParameterListener ("oversampling", this);
+}
+
+void NamChainProcessor::setOpenEmpty (bool on)
+{
+    openEmpty = on;
+    juce::XmlElement xml ("Settings");
+    xml.setAttribute ("openEmpty", on ? 1 : 0);
+    xml.writeTo (settingsFile());
 }
 
 juce::File NamChainProcessor::dataDir() const
@@ -417,12 +427,12 @@ std::unique_ptr<juce::XmlElement> NamChainProcessor::buildStateXml (const juce::
     return root;
 }
 
-bool NamChainProcessor::loadStateXml (const juce::XmlElement& xml, juce::StringArray& warnings)
+bool NamChainProcessor::loadStateXml (const juce::XmlElement& xml, juce::StringArray& warnings, bool restoreChains)
 {
     auto factory = [this] (const juce::PluginDescription& d, juce::String& e) { return createVst3Sync (d, e); };
 
     if (xml.hasTagName ("Chain"))                       // oldest single-chain format: goes to channel A
-        return nc::Preset::load (channels[0].chain, xml, factory, warnings);
+        return ! restoreChains || nc::Preset::load (channels[0].chain, xml, factory, warnings);
 
     if (! (xml.hasTagName ("NamChainState") || xml.hasTagName ("NamChainRig"))) return false;
 
@@ -431,6 +441,7 @@ bool NamChainProcessor::loadStateXml (const juce::XmlElement& xml, juce::StringA
 
     for (auto* c : xml.getChildWithTagNameIterator ("Chain"))
     {
+        if (! restoreChains) break;
         const int i = c->getIntAttribute ("channel", 0);
         if (i >= 0 && i < 3) nc::Preset::load (chainOf (i), *c, factory, warnings);
     }
@@ -448,7 +459,7 @@ void NamChainProcessor::setStateInformation (const void* data, int size)
     if (auto xml = getXmlFromBinary (data, size))
     {
         juce::StringArray warnings;
-        loadStateXml (*xml, warnings);
+        loadStateXml (*xml, warnings, ! openEmpty.load());   // "Open empty" skips the saved chains
     }
 }
 

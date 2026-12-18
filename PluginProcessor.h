@@ -89,6 +89,11 @@ public:
     juce::File pluginListFile() const { return dataDir().getChildFile ("plugins.xml"); }
     void updateLatency();
 
+    // "Open empty": when on, a saved session restores the knobs and gains but NOT the chains, so a project always
+    // opens with empty chains (useful when a hosted plugin misbehaves). The setting is stored per user.
+    bool getOpenEmpty() const { return openEmpty.load(); }
+    void setOpenEmpty (bool on);
+
     // parameters: a_/b_ + inGain, outGain, autoGain, input, pan, mute; and a shared "oversampling"
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     juce::AudioProcessorValueTreeState apvts;
@@ -111,7 +116,9 @@ private:
     void processChannel (ChannelState&, const float* input, int n);
     void processSub (juce::AudioBuffer<float>&);
     std::unique_ptr<juce::XmlElement> buildStateXml (const juce::String& rootName);
-    bool loadStateXml (const juce::XmlElement&, juce::StringArray& warnings);
+    bool loadStateXml (const juce::XmlElement&, juce::StringArray& warnings, bool restoreChains = true);
+    std::atomic<bool> openEmpty { false };
+    juce::File settingsFile() const { return dataDir().getChildFile ("settings.xml"); }
 
     double sr = 48000.0;
     int block = 512;

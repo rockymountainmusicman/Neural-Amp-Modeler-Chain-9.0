@@ -49,3 +49,9 @@ Linux also needs JUCE's usual dev packages (ALSA, freetype, X11, etc.).
 - STEREO BUS panel: plugins that process the A+B mix in true stereo, before the Master fader.
 - Per-channel input noise gate (threshold + release).
 - Searchable VST3 picker.
+
+## v9.1 additions
+- **Open empty** (top bar): when on, a saved session restores the knobs and gains but not the chains, so projects always open with empty chains. Off by default; the setting is stored per user. Saving a session still saves the chains, so turning it off later brings them back.
+- **Clear all**: empties channels A, B and the stereo bus in one click.
+- **Full screen** (button, F11, Esc to leave): the standalone app goes truly full screen. As a plugin the window grows to fill the screen it is on and returns to its old size; some hosts refuse plugin window size changes.
+- Hosted VST3 plugins are now fed blocks no bigger than the size they were prepared for (protects plugins that size internal buffers from the block size).
