@@ -7,7 +7,7 @@ NAM + IR + hosted-VST3 signal chain player (JUCE, C++20). Builds as a **Standalo
     cmake -B build -DCMAKE_BUILD_TYPE=Release
     cmake --build build --config Release
 
-Needs network on first configure (fetches JUCE 8.0.4 and NeuralAmpModelerCore with its Eigen submodule).
+Needs network on first configure (fetches JUCE 8.0.12 and NeuralAmpModelerCore with its Eigen submodule).
 Linux also needs JUCE's usual dev packages (ALSA, freetype, X11, etc.).
 
 ## Master section

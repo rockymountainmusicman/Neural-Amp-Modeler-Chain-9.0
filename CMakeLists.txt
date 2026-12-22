@@ -8,7 +8,7 @@ include(FetchContent)
 
 FetchContent_Declare(JUCE
     GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
-    GIT_TAG 8.0.4)
+    GIT_TAG 8.0.12)
 FetchContent_MakeAvailable(JUCE)
 
 # NeuralAmpModelerCore (needs its Eigen submodule; GIT_SUBMODULES_RECURSE pulls it).
